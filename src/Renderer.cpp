@@ -782,9 +782,6 @@ float computeLight(const Vector P, const Vector N, const Vector V, float s, bool
                 }
             }
             float shadowT = rtShadows ? closestIntersection(P, L, 0.000001, distance).intersection : FLT_MAX;
-            if (shadowT > 1) {
-                shadowT = FLT_MAX;
-            }
             // cast a shadow if an object intersected between light and point
             if (shadowT != FLT_MAX) {
                 continue;
