@@ -757,6 +757,49 @@ HitData closestIntersection(const Vector O, const Vector D, float tMin, float tM
     }
     return hitData;
 }
+bool checkIntersection(const Vector O,const Vector D,float tMin,float tMax){
+    HitData hitData      = {};
+    hitData.intersection = FLT_MAX;
+    // Sphere intersection
+    for (Sphere sphere : scene.spheres) {
+        float sphereInt = intersectRaySphere(O, D, sphere);
+        if (isIn(sphereInt, tMin, tMax) && (sphereInt < hitData.intersection)) {
+            return true;
+        }
+    }
+    // Triangle
+    for (Triangle &triangle : scene.triangles) {
+        float triangleInt = intersectRayTriangle(O, D, triangle);
+        if (isIn(triangleInt, tMin, tMax) && triangleInt < hitData.intersection) {
+            return true;
+        }
+    }
+    // Mesh
+    for (const Instance &instance : scene.instances) {
+        std::vector<Triangle> &triangles = instance.mesh->triangleData;
+        Box                    mbb       = instance.boundingBox;
+        if (!RayIntersectsBox(O, D, mbb)) {
+            continue;
+        }
+        for (size_t i = 0; i < triangles.size(); ++i) {
+            Vector p[3] = {
+                transformVertex(triangles[i].points[0], instance.transform),
+                transformVertex(triangles[i].points[1], instance.transform),
+                transformVertex(triangles[i].points[2], instance.transform),
+            };
+            Triangle tri;
+            tri.points[0] = p[0];
+            tri.points[1] = p[1];
+            tri.points[2] = p[2];
+
+            float triangleInt = intersectRayTriangle(O, D, tri);
+            if (isIn(triangleInt, tMin, tMax) && triangleInt < hitData.intersection) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
 Vector reflectRay(const Vector R, const Vector N) {
     return (2 * (N * dot(R, N)) - R);
 }
@@ -781,9 +824,9 @@ float computeLight(const Vector P, const Vector N, const Vector V, float s, bool
                     continue;
                 }
             }
-            float shadowT = rtShadows ? closestIntersection(P, L, 0.000001, distance).intersection : FLT_MAX;
+            bool shadow = rtShadows ? checkIntersection(P, L, 0.000001, distance) : false;
             // cast a shadow if an object intersected between light and point
-            if (shadowT != FLT_MAX) {
+            if (shadow) {
                 continue;
             }
             // Diffuse reflection
